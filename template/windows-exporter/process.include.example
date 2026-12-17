@@ -1,1 +1,4 @@
-(?i)^(scadaserver|wasserver|rose[a-z]*|nginx|netdata|blackbox_exporter|sqlservr)(\.exe)?$
+# WCS stack: Rose Mirror HA, SCADA page server, WAS, nginx, SQL Server.
+# "ScadaSiglePage" is the vendor's spelling of the executable, do not correct it.
+# No trailing anchor on purpose: Windows can report truncated process names.
+(?i)^(HAService|MirrorService|MonitorService|ScadaSiglePage|Kengic\.Was|nginx|sqlservr)

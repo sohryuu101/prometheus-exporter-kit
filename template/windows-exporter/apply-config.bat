@@ -112,7 +112,7 @@ if errorlevel 1 goto :apply_fail
 :: is readable, the owning process carrying the exact expected flag. A command
 :: line that cannot be read falls back to Running plus listening, so a valid
 :: configuration is not rolled back just because WMI is locked down.
-powershell -NoProfile -Command "$n=$env:SVC; $port=[int]$env:PORT; $hascmd=[bool](Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue); try { Stop-Service -Name $n -Force -ErrorAction Stop } catch {}; try { Start-Service -Name $n -ErrorAction Stop } catch {}; for ($i=0; $i -lt 40; $i++) { $svc=Get-Service -Name $n -ErrorAction SilentlyContinue; if ($svc -and $svc.Status -eq 'Running') { if (-not $hascmd) { exit 0 }; $c=Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { $p=Get-CimInstance Win32_Process -Filter ('ProcessId=' + $c.OwningProcess) -ErrorAction SilentlyContinue; if (-not $p -or -not $p.CommandLine) { exit 0 }; if ($env:EXPECT_PROC -eq '1') { if ($p.CommandLine.Contains($env:EXPECT_FLAG)) { exit 0 } } else { if (-not $p.CommandLine.Contains('--collector.process.include')) { exit 0 } } } }; Start-Sleep -Milliseconds 500 }; exit 1"
+powershell -NoProfile -Command "$n=$env:SVC; $port=[int]$env:PORT; $hascmd=[bool](Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue); try { Stop-Service -Name $n -Force -ErrorAction Stop } catch {}; Get-Process -Name 'windows_exporter' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500; try { Start-Service -Name $n -ErrorAction Stop } catch { try { Resume-Service -Name $n -ErrorAction Stop } catch {} }; for ($i=0; $i -lt 40; $i++) { $svc=Get-Service -Name $n -ErrorAction SilentlyContinue; if ($svc -and $svc.Status -eq 'Running') { if (-not $hascmd) { exit 0 }; $c=Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { $p=Get-CimInstance Win32_Process -Filter ('ProcessId=' + $c.OwningProcess) -ErrorAction SilentlyContinue; if (-not $p -or -not $p.CommandLine) { exit 0 }; if ($env:EXPECT_PROC -eq '1') { if ($p.CommandLine.Contains($env:EXPECT_FLAG)) { exit 0 } } else { if (-not $p.CommandLine.Contains('--collector.process.include')) { exit 0 } } } }; Start-Sleep -Milliseconds 500 }; exit 1"
 if errorlevel 1 goto :rollback
 
 echo.
@@ -143,11 +143,13 @@ if errorlevel 1 (
     endlocal
     exit /b 1
 )
-powershell -NoProfile -Command "$n=$env:SVC; $port=[int]$env:PORT; $hascmd=[bool](Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue); try { Stop-Service -Name $n -Force -ErrorAction Stop } catch {}; try { Start-Service -Name $n -ErrorAction Stop } catch {}; for ($i=0; $i -lt 40; $i++) { $svc=Get-Service -Name $n -ErrorAction SilentlyContinue; if ($svc -and $svc.Status -eq 'Running') { if (-not $hascmd) { exit 0 }; if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) { exit 0 } }; Start-Sleep -Milliseconds 500 }; exit 1"
+powershell -NoProfile -Command "$n=$env:SVC; $port=[int]$env:PORT; $hascmd=[bool](Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue); try { Stop-Service -Name $n -Force -ErrorAction Stop } catch {}; Get-Process -Name 'windows_exporter' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500; try { Start-Service -Name $n -ErrorAction Stop } catch { try { Resume-Service -Name $n -ErrorAction Stop } catch {} }; for ($i=0; $i -lt 40; $i++) { $svc=Get-Service -Name $n -ErrorAction SilentlyContinue; if ($svc -and $svc.Status -eq 'Running') { if (-not $hascmd) { exit 0 }; if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) { exit 0 } }; Start-Sleep -Milliseconds 500 }; exit 1"
 if errorlevel 1 (
     echo.
     echo *** EXPORTER IS DOWN: the previous configuration was written back but %SERVICE_NAME%
     echo *** is not listening on port %PORT%. Check %LOGFILE% and the System event log.
+    echo *** If service.log says "bind: Only one usage of each socket address", a leftover
+    echo *** windows_exporter process owns the port. End it, then re-run this script.
 ) else (
     echo The previous configuration was restored and the exporter is listening again.
 )
