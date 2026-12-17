@@ -117,6 +117,21 @@ SNMP default community `public` and are kept as in the source config. SNMP v2c
 sends the community in clear text, so restrict it on the switches to the probe
 host's address.
 
+## SNMP modules
+
+`snmp.yml` carries the vendor topology modules plus three generic quality
+modules that work on any switch:
+
+| Module | What it adds | Why |
+| --- | --- | --- |
+| `if_mib_quality` | `ifLastChange`, in/out discards, out errors, 64-bit unicast/multicast/broadcast counters | CRC/discard trends and flapping ports, which plain `if_mib` does not expose |
+| `etherlike_mib_quality` | `dot3StatsDuplexStatus`, FCS errors, late collisions | Finds duplex mismatches and cable faults |
+| `l2_info` | MAC count per VLAN, LLDP table changes, LACP attach state, SNMP agent counters (`snmpInPkts`, bad versions, bad communities) | Detects loops, silent topology changes, and SNMP community mismatches |
+
+All three filter on `ifOperStatus`, so only ports that are up are walked; a slow
+core is not asked for a full table. They are hand-written and appended to
+`snmp.yml`, so keep them if you regenerate the file with the generator.
+
 ## Switch probe reports
 
 `switch-probe/*.py` dump a switch's full configuration, local users and SNMP

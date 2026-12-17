@@ -6,7 +6,7 @@ After=network.target
 User=mssql_exporter
 Group=mssql_exporter
 Type=simple
-ExecStart=/usr/local/bin/mssql_exporter -config.file /etc/mssql_exporter/config.yml
+ExecStart=/usr/local/bin/mssql_exporter -config.file /etc/mssql_exporter/config.yml -web.listen-address=:9399
 Restart=always
 RestartSec=5
 
